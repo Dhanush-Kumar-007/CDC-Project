@@ -1,4 +1,4 @@
-import { useEffect, useState, useCallback } from 'react';
+import { useRef, useEffect, useState, useCallback } from 'react';
 
 /**
  * Generic wrapper for a GET-style async call. Pass a memoized fetcher
@@ -10,22 +10,25 @@ export const useFetch = (fetcher, deps = []) => {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
 
+  const generation = useRef(0);
   const load = useCallback(async () => {
+    const id = ++generation.current;
     setLoading(true);
     setError(null);
     try {
       const result = await fetcher();
-      setData(result);
+      if (id === generation.current) setData(result);
     } catch (err) {
-      setError(err.response?.data?.message || 'Something went wrong. Please try again.');
+      if (id === generation.current) setError(err?.response?.data?.message || 'Something went wrong. Please try again.');
     } finally {
-      setLoading(false);
+      if (id === generation.current) setLoading(false);
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, deps);
 
   useEffect(() => {
     load();
+    return () => { generation.current += 1; };
   }, [load]);
 
   return { data, loading, error, refetch: load };
